@@ -1,0 +1,290 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+type Application = {
+  id: string;
+  user_id: string;
+  requested_role: string;
+  reason: string;
+  status: string;
+  created_at: string;
+};
+
+const panel: React.CSSProperties = {
+  background: "#fff",
+  border: "1px solid #eee1f5",
+  borderRadius: 18,
+  padding: 18,
+  marginBottom: 15,
+};
+
+const field: React.CSSProperties = {
+  width: "100%",
+  padding: 12,
+  border: "1px solid #e4d7ed",
+  borderRadius: 10,
+  marginTop: 7,
+  marginBottom: 12,
+  boxSizing: "border-box",
+};
+
+const button: React.CSSProperties = {
+  background: "linear-gradient(120deg,#bd8be8,#e9a8d8)",
+  color: "white",
+  border: 0,
+  borderRadius: 11,
+  padding: "11px 18px",
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+function statusText(status: string) {
+  if (status === "approved") return "已核准";
+  if (status === "rejected") return "未通過";
+  return "審核中";
+}
+
+export default function ApplicationsPage() {
+  const [userId, setUserId] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [role, setRole] = useState("artist");
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  async function loadData() {
+    setLoading(true);
+    setMessage("");
+
+    const { data: auth } = await supabase.auth.getUser();
+
+    if (!auth.user) {
+      setMessage("請先登入會員帳號。");
+      setLoading(false);
+      return;
+    }
+
+    setUserId(auth.user.id);
+
+    const { data: adminData } =
+      await supabase.rpc("is_nova_admin");
+
+    const admin = adminData === true;
+    setIsAdmin(admin);
+
+    let query = supabase
+      .from("role_applications")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!admin) {
+      query = query.eq("user_id", auth.user.id);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      setMessage("申請資料讀取失敗：" + error.message);
+    } else {
+      setApplications((data || []) as Application[]);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  async function submitApplication() {
+    if (!userId) return;
+
+    if (!reason.trim()) {
+      setMessage("請填寫申請原因。");
+      return;
+    }
+
+    const hasPending = applications.some(
+      item => item.status === "pending"
+    );
+
+    if (hasPending) {
+      setMessage("你目前已有一筆審核中的申請。");
+      return;
+    }
+
+    const { error } = await supabase
+      .from("role_applications")
+      .insert({
+        user_id: userId,
+        requested_role: role,
+        reason: reason.trim(),
+        status: "pending",
+      });
+
+    if (error) {
+      setMessage("申請送出失敗：" + error.message);
+      return;
+    }
+
+    setReason("");
+    setMessage("申請已送出，請等待管理員審核。");
+    await loadData();
+  }
+
+  async function reviewApplication(
+    applicationId: string,
+    approve: boolean
+  ) {
+    const nextStatus = approve ? "approved" : "rejected";
+
+    if (!window.confirm(
+      approve ? "確定核准這項申請嗎？" : "確定拒絕這項申請嗎？"
+    )) return;
+
+    const { error } = await supabase
+      .from("role_applications")
+      .update({ status: nextStatus })
+      .eq("id", applicationId);
+
+    if (error) {
+      setMessage("審核失敗：" + error.message);
+      return;
+    }
+
+    setMessage("申請狀態已更新。");
+    await loadData();
+  }
+
+  if (loading) {
+    return <main style={{ padding: 24 }}>申請中心載入中……</main>;
+  }
+
+  return (
+    <main style={{
+      maxWidth: 850,
+      margin: "auto",
+      padding: 20,
+      minHeight: "100vh",
+      background: "#fcf8ff",
+      color: "#493653",
+    }}>
+      <header style={{ marginBottom: 25 }}>
+        <p style={{ color: "#b17acb", letterSpacing: 3 }}>
+          SYNO OFFICIAL
+        </p>
+        <h1 style={{ fontSize: 30 }}>會員申請中心</h1>
+        <p style={{ color: "#927e9c" }}>
+          申請加入 SYNO，開啟你的娛樂公司旅程。
+        </p>
+      </header>
+
+      {message && (
+        <div style={{
+          ...panel,
+          background: "#f8efff",
+          color: "#74478c",
+          overflowWrap: "anywhere",
+        }}>
+          {message}
+        </div>
+      )}
+
+      {!isAdmin && (
+        <section style={panel}>
+          <h2>申請身分</h2>
+
+          <label>想申請的身分</label>
+          <select
+            style={field}
+            value={role}
+            onChange={e => setRole(e.target.value)}
+          >
+            <option value="artist">藝人</option>
+            <option value="trainee">練習生</option>
+            <option value="manager">經紀人</option>
+          </select>
+
+          <label>申請原因及自我介紹</label>
+          <textarea
+            style={{ ...field, minHeight: 120 }}
+            value={reason}
+            onChange={e => setReason(e.target.value)}
+            placeholder="請介紹自己，以及申請加入的原因。"
+          />
+
+          <button style={button} onClick={submitApplication}>
+            送出申請
+          </button>
+        </section>
+      )}
+
+      <section>
+        <h2>{isAdmin ? "所有會員申請" : "我的申請紀錄"}</h2>
+
+        {applications.length === 0 && (
+          <div style={panel}>目前沒有申請紀錄。</div>
+        )}
+
+        {applications.map(item => (
+          <article key={item.id} style={panel}>
+            <h3>
+              {item.requested_role === "artist" ? "藝人申請" :
+               item.requested_role === "trainee" ? "練習生申請" :
+               item.requested_role === "manager" ? "經紀人申請" :
+               item.requested_role}
+            </h3>
+
+            {isAdmin && (
+              <p style={{
+                fontSize: 12,
+                color: "#927e9c",
+                overflowWrap: "anywhere",
+              }}>
+                會員 ID：{item.user_id}
+              </p>
+            )}
+
+            <p style={{ whiteSpace: "pre-wrap" }}>
+              {item.reason}
+            </p>
+
+            <p>
+              申請時間：
+              {new Date(item.created_at).toLocaleString("zh-TW")}
+            </p>
+
+            <p>
+              申請狀態：
+              <strong>{statusText(item.status)}</strong>
+            </p>
+
+            {isAdmin && item.status === "pending" && (
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  style={button}
+                  onClick={() => reviewApplication(item.id, true)}
+                >
+                  核准
+                </button>
+
+                <button
+                  style={{ ...button, background: "#999" }}
+                  onClick={() => reviewApplication(item.id, false)}
+                >
+                  拒絕
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
