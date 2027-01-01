@@ -1,0 +1,95 @@
+
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+export default function RegisterPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function register(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    const supabase = createClient();
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { username }
+      }
+    });
+
+    setLoading(false);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage("註冊成功！請檢查電子郵件完成驗證。");
+    }
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      display: "grid",
+      placeItems: "center",
+      padding: 24,
+      background: "linear-gradient(135deg,#fff0fa,#eee5ff)"
+    }}>
+      <form onSubmit={register} style={{
+        background: "white",
+        padding: 32,
+        borderRadius: 24,
+        width: "100%",
+        maxWidth: 420,
+        boxShadow: "0 10px 40px #b99bc633"
+      }}>
+        <h1 style={{textAlign:"center",color:"#9469bd",letterSpacing:5}}>
+          SYNO
+        </h1>
+        <h2 style={{textAlign:"center"}}>建立會員帳號</h2>
+
+        <label>會員名稱</label>
+        <input required value={username}
+          onChange={e=>setUsername(e.target.value)}
+          style={field} placeholder="輸入會員名稱"/>
+
+        <label>電子郵件</label>
+        <input required type="email" value={email}
+          onChange={e=>setEmail(e.target.value)}
+          style={field} placeholder="example@email.com"/>
+
+        <label>密碼（至少 8 個字元）</label>
+        <input required minLength={8} type="password" value={password}
+          onChange={e=>setPassword(e.target.value)}
+          style={field} placeholder="設定密碼"/>
+
+        <button disabled={loading} className="syno-button"
+          style={{width:"100%",marginTop:20}}>
+          {loading ? "註冊中..." : "註冊 SYNO 會員"}
+        </button>
+
+        <p style={{textAlign:"center",color:"#9469bd",fontSize:14}}>
+          已有帳號？ <a href="/login">登入</a>
+        </p>
+
+        {message && <p role="status" style={{color:"#9469bd"}}>{message}</p>}
+      </form>
+    </main>
+  );
+}
+
+const field: React.CSSProperties = {
+  width:"100%",
+  padding:13,
+  border:"1px solid #ead9f0",
+  borderRadius:12,
+  margin:"8px 0 18px",
+  boxSizing:"border-box"
+};
