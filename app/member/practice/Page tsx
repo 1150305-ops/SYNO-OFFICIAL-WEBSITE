@@ -1,0 +1,159 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
+
+export default function PracticePage() {
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [userId, setUserId] = useState("");
+
+  useEffect(() => {
+    async function checkUser() {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getUser();
+
+      if (!data.user) {
+        router.replace("/login");
+        return;
+      }
+
+      setUserId(data.user.id);
+    }
+
+    checkUser();
+  }, [router]);
+
+  async function uploadAudio(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!file || !userId) {
+      setMessage("請先選擇音檔。");
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      setMessage("音檔不能超過 20MB。");
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    const supabase = createClient();
+    const extension = file.name.split(".").pop()?.toLowerCase() || "mp3";
+    const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("nova-sy-audio")
+      .upload(path, file);
+
+    if (uploadError) {
+      setMessage("音檔上傳失敗：" + uploadError.message);
+      setLoading(false);
+      return;
+    }
+
+    const { error: recordError } = await supabase
+      .from("audio_submissions")
+      .insert({
+        member_id: userId,
+        title: title.trim() || "唱歌考核",
+        storage_path: path
+      });
+
+    if (recordError) {
+      await supabase.storage.from("nova-sy-audio").remove([path]);
+      setMessage("提交紀錄失敗：" + recordError.message);
+    } else {
+      setMessage("音檔已成功提交！請等待管理員評分。");
+      setFile(null);
+      setTitle("");
+    }
+
+    setLoading(false);
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      padding: 24,
+      background: "linear-gradient(135deg,#fce7f3,#ede9fe)",
+      color: "#51345f"
+    }}>
+      <h1 style={{ color: "#a34fc2" }}>SYNO</h1>
+      <h2>🎤 練習室</h2>
+      <p>上傳你的唱歌考核音檔</p>
+
+      <form onSubmit={uploadAudio} style={{
+        background: "white",
+        padding: 24,
+        borderRadius: 20,
+        maxWidth: 520,
+        marginTop: 24
+      }}>
+        <label>考核名稱</label>
+        <input
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          placeholder="例如：第一次唱歌考核"
+          style={field}
+        />
+
+        <label>選擇音檔（MP3、M4A、WAV）</label>
+        <input
+          type="file"
+          accept=".mp3,.m4a,.wav,audio/*"
+          required
+          onChange={e => setFile(e.target.files?.[0] || null)}
+          style={field}
+        />
+
+        <p style={{ fontSize: 12, color: "#997ba5" }}>
+          音檔大小上限：20MB
+        </p>
+
+        <button
+          type="submit"
+          disabled={loading || !userId}
+          style={button}
+        >
+          {loading ? "上傳中..." : "提交考核音檔"}
+        </button>
+
+        {message && <p>{message}</p>}
+      </form>
+
+      <button
+        onClick={() => router.push("/member")}
+        style={{ ...button, marginTop: 20 }}
+      >
+        返回會員中心
+      </button>
+    </main>
+  );
+}
+
+const field: React.CSSProperties = {
+  display: "block",
+  width: "100%",
+  padding: 12,
+  margin: "10px 0 20px",
+  border: "1px solid #e5c7ef",
+  borderRadius: 10,
+  boxSizing: "border-box"
+};
+
+const button: React.CSSProperties = {
+  padding: 13,
+  border: 0,
+  borderRadius: 12,
+  background: "#b65fcf",
+  color: "white",
+  cursor: "pointer"
+};
