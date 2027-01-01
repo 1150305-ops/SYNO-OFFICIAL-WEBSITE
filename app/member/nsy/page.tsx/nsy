@@ -1,0 +1,244 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+type Post = {
+  id: string;
+  member_id: string;
+  content: string;
+  post_type: string;
+  created_at: string;
+};
+
+const panel: React.CSSProperties = {
+  background: "#fff",
+  border: "1px solid #eee1f5",
+  borderRadius: 18,
+  padding: 18,
+  marginBottom: 15,
+};
+
+const field: React.CSSProperties = {
+  width: "100%",
+  padding: 12,
+  border: "1px solid #e4d7ed",
+  borderRadius: 10,
+  marginTop: 8,
+  marginBottom: 12,
+  boxSizing: "border-box",
+};
+
+const button: React.CSSProperties = {
+  background: "linear-gradient(120deg,#bd8be8,#e9a8d8)",
+  color: "white",
+  border: 0,
+  borderRadius: 11,
+  padding: "11px 18px",
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+export default function NSYPage() {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [content, setContent] = useState("");
+  const [postType, setPostType] = useState("fan");
+  const [userId, setUserId] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  async function loadPosts() {
+    setLoading(true);
+
+    const { data: auth } = await supabase.auth.getUser();
+
+    if (!auth.user) {
+      setMessage("請先登入會員帳號。");
+      setLoading(false);
+      return;
+    }
+
+    setUserId(auth.user.id);
+
+    const { data: adminData } = await supabase.rpc("is_nova_admin");
+    setIsAdmin(adminData === true);
+
+    const { data, error } = await supabase
+      .from("nsy_posts")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setMessage("貼文讀取失敗：" + error.message);
+    } else {
+      setPosts((data || []) as Post[]);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadPosts();
+  }, []);
+
+  async function publishPost() {
+    if (!content.trim()) {
+      setMessage("請先輸入貼文內容。");
+      return;
+    }
+
+    if (!userId) return;
+
+    const { error } = await supabase.from("nsy_posts").insert({
+      member_id: userId,
+      content: content.trim(),
+      post_type: postType,
+    });
+
+    if (error) {
+      setMessage("發布失敗：" + error.message);
+      return;
+    }
+
+    setContent("");
+    setMessage("貼文已發布！");
+    await loadPosts();
+  }
+
+  async function deletePost(id: string) {
+    if (!window.confirm("確定要刪除此貼文嗎？")) return;
+
+    const { error } = await supabase
+      .from("nsy_posts")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      setMessage("刪除失敗：" + error.message);
+      return;
+    }
+
+    setMessage("貼文已刪除。");
+    await loadPosts();
+  }
+
+  if (loading) {
+    return <main style={{ padding: 24 }}>NSY 社群載入中……</main>;
+  }
+
+  return (
+    <main style={{
+      maxWidth: 850,
+      margin: "auto",
+      padding: 20,
+      minHeight: "100vh",
+      background: "#fcf8ff",
+      color: "#493653",
+    }}>
+      <header style={{ marginBottom: 25 }}>
+        <p style={{ color: "#b17acb", letterSpacing: 3 }}>
+          SYNO OFFICIAL
+        </p>
+        <h1 style={{ fontSize: 30 }}>NSY 社群中心</h1>
+        <p style={{ color: "#927e9c" }}>
+          分享日常、關注藝人，與 SYNO 一起創造回憶。
+        </p>
+      </header>
+
+      {message && (
+        <div style={{
+          ...panel,
+          background: "#f8efff",
+          color: "#74478c",
+        }}>
+          {message}
+        </div>
+      )}
+
+      <section style={panel}>
+        <h2>發布貼文</h2>
+
+        <label>貼文類型</label>
+        <select
+          style={field}
+          value={postType}
+          onChange={e => setPostType(e.target.value)}
+        >
+          <option value="fan">粉絲貼文</option>
+          <option value="artist">藝人動態</option>
+          <option value="official">官方消息</option>
+        </select>
+
+        <label>貼文內容</label>
+        <textarea
+          style={{ ...field, minHeight: 120 }}
+          value={content}
+          onChange={e => setContent(e.target.value)}
+          placeholder="分享你的想法或日常……"
+        />
+
+        <button style={button} onClick={publishPost}>
+          發布貼文
+        </button>
+      </section>
+
+      <section>
+        <h2>最新動態</h2>
+
+        {posts.length === 0 && (
+          <div style={panel}>目前還沒有貼文，來發布第一篇吧！</div>
+        )}
+
+        {posts.map(post => (
+          <article key={post.id} style={panel}>
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+            }}>
+              <strong>
+                {post.post_type === "artist" ? "藝人動態" :
+                 post.post_type === "official" ? "官方消息" :
+                 "粉絲貼文"}
+              </strong>
+
+              <small style={{ color: "#9987a2" }}>
+                {new Date(post.created_at).toLocaleString("zh-TW")}
+              </small>
+            </div>
+
+            <p style={{
+              color: "#927e9c",
+              fontSize: 12,
+              overflowWrap: "anywhere",
+            }}>
+              會員：{post.member_id}
+            </p>
+
+            <p style={{
+              whiteSpace: "pre-wrap",
+              lineHeight: 1.8,
+              overflowWrap: "anywhere",
+            }}>
+              {post.content}
+            </p>
+
+            {(isAdmin || post.member_id === userId) && (
+              <button
+                style={{ ...button, background: "#999" }}
+                onClick={() => deletePost(post.id)}
+              >
+                刪除貼文
+              </button>
+            )}
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
