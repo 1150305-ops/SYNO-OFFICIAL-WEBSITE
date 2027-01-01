@@ -1,0 +1,103 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
+
+export default function MemberPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("SYNO 會員");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadMember() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      setEmail(user.email || "");
+      setUsername(
+        user.user_metadata?.username || "SYNO 會員"
+      );
+      setLoading(false);
+    }
+
+    loadMember();
+  }, [router]);
+
+  async function logout() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.replace("/login");
+  }
+
+  if (loading) {
+    return <main style={{ padding: 40 }}>載入會員資料中...</main>;
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      padding: 24,
+      background: "linear-gradient(135deg,#fce7f3,#ede9fe)",
+      color: "#51345f"
+    }}>
+      <header style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center"
+      }}>
+        <h1 style={{ color: "#a34fc2" }}>SYNO</h1>
+        <button onClick={logout}>登出</button>
+      </header>
+
+      <section style={{
+        background: "white",
+        padding: 28,
+        borderRadius: 22,
+        marginTop: 24
+      }}>
+        <h2>歡迎回到 SYNO！</h2>
+        <h3>{username}</h3>
+        <p>會員帳號：{email}</p>
+        <p>這裡是你的專屬會員中心。</p>
+      </section>
+
+      <section style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))",
+        gap: 14,
+        marginTop: 24
+      }}>
+        {[
+          "藝人資料室",
+          "練習室",
+          "積分中心",
+          "活動中心",
+          "NSY 社群",
+          "積分商城",
+          "考核及出道管理"
+        ].map((item) => (
+          <div key={item} style={{
+            background: "white",
+            borderRadius: 18,
+            padding: 22,
+            textAlign: "center",
+            fontWeight: "bold"
+          }}>
+            {item}
+            <p style={{ fontSize: 12, color: "#a879b7" }}>
+              功能建置中
+            </p>
+          </div>
+        ))}
+      </section>
+    </main>
+  );
+}
