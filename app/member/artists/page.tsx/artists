@@ -1,0 +1,265 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+type DataRow = Record<string, unknown>;
+
+const panel: React.CSSProperties = {
+  background: "#fff",
+  border: "1px solid #eee1f5",
+  borderRadius: 18,
+  padding: 18,
+  marginBottom: 15,
+};
+
+const labelNames: Record<string, string> = {
+  username: "會員名稱",
+  name: "姓名",
+  stage_name: "藝名",
+  company: "所屬公司",
+  role: "身分／職位",
+  position: "職位",
+  grade: "考核等級",
+  points: "積分",
+  debut_status: "出道狀態",
+  manager: "經紀人",
+  manager_name: "經紀人",
+  created_at: "建立時間",
+  updated_at: "更新時間",
+};
+
+function displayValue(value: unknown) {
+  if (value === null || value === undefined || value === "") {
+    return "尚未設定";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "是" : "否";
+  }
+
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+}
+
+function displayLabel(key: string) {
+  return labelNames[key] || key;
+}
+
+export default function ArtistsPage() {
+  const [profile, setProfile] = useState<DataRow | null>(null);
+  const [records, setRecords] = useState<DataRow[]>([]);
+  const [userId, setUserId] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  async function loadData() {
+    setLoading(true);
+    setMessage("");
+
+    const { data: auth, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !auth.user) {
+      setMessage("請先登入會員帳號。");
+      setLoading(false);
+      return;
+    }
+
+    setUserId(auth.user.id);
+
+    const { data: adminData } =
+      await supabase.rpc("is_nova_admin");
+
+    const admin = adminData === true;
+    setIsAdmin(admin);
+
+    const { data: profileData, error: profileError } =
+      await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+
+    if (profileError) {
+      setMessage("會員資料讀取失敗：" + profileError.message);
+    } else {
+      setProfile(profileData as DataRow | null);
+    }
+
+    const { data: artistData, error: artistError } =
+      await supabase
+        .from("artist_records")
+        .select("*");
+
+    if (artistError) {
+      setMessage("藝人資料讀取失敗：" + artistError.message);
+    } else {
+      const allRecords = (artistData || []) as DataRow[];
+
+      const ownRecords = allRecords.filter(record => {
+        const owner =
+          record.member_id ??
+          record.user_id ??
+          record.profile_id;
+
+        return admin || owner === auth.user.id;
+      });
+
+      setRecords(ownRecords);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  if (loading) {
+    return <main style={{ padding: 24 }}>資料室載入中……</main>;
+  }
+
+  const hiddenFields = [
+    "id",
+    "member_id",
+    "user_id",
+    "profile_id",
+  ];
+
+  return (
+    <main style={{
+      maxWidth: 900,
+      margin: "auto",
+      padding: 20,
+      minHeight: "100vh",
+      background: "#fcf8ff",
+      color: "#493653",
+    }}>
+      <header style={{ marginBottom: 25 }}>
+        <p style={{
+          color: "#b17acb",
+          letterSpacing: 3,
+        }}>
+          SYNO OFFICIAL
+        </p>
+
+        <h1 style={{ fontSize: 30 }}>藝人資料室</h1>
+
+        <p style={{ color: "#927e9c" }}>
+          記錄每位藝人及練習生的成長歷程。
+        </p>
+      </header>
+
+      {message && (
+        <div style={{
+          ...panel,
+          background: "#f8efff",
+          color: "#74478c",
+          overflowWrap: "anywhere",
+        }}>
+          {message}
+        </div>
+      )}
+
+      <section style={panel}>
+        <h2>會員基本資料</h2>
+
+        {profile ? (
+          Object.entries(profile)
+            .filter(([key]) => !hiddenFields.includes(key))
+            .map(([key, value]) => (
+              <p key={key} style={{
+                borderBottom: "1px solid #f1eaf5",
+                paddingBottom: 9,
+                overflowWrap: "anywhere",
+              }}>
+                <strong>{displayLabel(key)}：</strong>
+                {displayValue(value)}
+              </p>
+            ))
+        ) : (
+          <p>目前沒有會員基本資料。</p>
+        )}
+      </section>
+
+      <section>
+        <h2>{isAdmin ? "藝人及練習生資料" : "我的藝人資料"}</h2>
+
+        {records.length === 0 && (
+          <div style={panel}>
+            <p>目前沒有可顯示的藝人資料。</p>
+            <p style={{ color: "#927e9c" }}>
+              若你已經申請藝人或練習生身分，請等待管理員建立或核准資料。
+            </p>
+          </div>
+        )}
+
+        {records.map((record, index) => (
+          <article
+            key={String(record.id ?? index)}
+            style={panel}
+          >
+            <h3>
+              {displayValue(
+                record.stage_name ??
+                record.name ??
+                record.username ??
+                "藝人資料"
+              )}
+            </h3>
+
+            {Object.entries(record)
+              .filter(([key]) => !hiddenFields.includes(key))
+              .map(([key, value]) => (
+                <p key={key} style={{
+                  borderBottom: "1px solid #f1eaf5",
+                  paddingBottom: 8,
+                  overflowWrap: "anywhere",
+                }}>
+                  <strong>{displayLabel(key)}：</strong>
+                  {displayValue(value)}
+                </p>
+              ))}
+          </article>
+        ))}
+      </section>
+
+      <section style={{
+        ...panel,
+        background: "#f8efff",
+        marginTop: 24,
+      }}>
+        <h3>SYNO 成長紀錄</h3>
+        <p>
+          考核等級、出道資格及培訓紀錄，將依照公司正式制度管理。
+        </p>
+        <p style={{ color: "#927e9c", fontSize: 13 }}>
+          如需修改藝人資料，請聯絡管理員。
+        </p>
+      </section>
+
+      <button
+        style={{
+          background: "linear-gradient(120deg,#bd8be8,#e9a8d8)",
+          color: "white",
+          border: 0,
+          borderRadius: 11,
+          padding: "11px 18px",
+          fontWeight: 700,
+          cursor: "pointer",
+        }}
+        onClick={loadData}
+      >
+        重新載入資料
+      </button>
+    </main>
+  );
+}
