@@ -1,0 +1,84 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap');
+
+@import "tailwindcss";
+
+:root {
+  --pink: #f3b9dc;
+  --purple: #a78bfa;
+  --deep: #7652b8;
+  --background: #fff8fd;
+  --text: #352842;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: 'Noto Sans TC', sans-serif;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: #e9c9ff;
+  color: #593b85;
+}
+
+.syno-gradient {
+  background: linear-gradient(135deg, #f8c8e5, #cbb8ff);
+}
+
+.syno-card {
+  background: rgba(255,255,255,.88);
+  border: 1px solid #f0def5;
+  border-radius: 22px;
+  box-shadow: 0 8px 28px rgba(130, 90, 160, .08);
+}
+
+.syno-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 24px;
+  color: white;
+  background: linear-gradient(135deg, #d78cc5, #9275db);
+  font-weight: 700;
+}
+
+.syno-button:hover {
+  opacity: .85;
+}
+
+.syno-title {
+  color: #8c65bd;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.syno-section {
+  padding: 64px 7%;
+}
+
+@media (max-width: 600px) {
+  .syno-section {
+    padding: 40px 5%;
+  }
+}
