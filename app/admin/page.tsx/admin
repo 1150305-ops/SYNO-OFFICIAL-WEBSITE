@@ -1,0 +1,281 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+type RowData = Record<string, unknown>;
+
+const panel: React.CSSProperties = {
+  background: "#fff",
+  border: "1px solid #eee1f5",
+  borderRadius: 18,
+  padding: 18,
+  marginBottom: 16,
+};
+
+const button: React.CSSProperties = {
+  display: "inline-block",
+  background: "linear-gradient(120deg,#bd8be8,#e9a8d8)",
+  color: "white",
+  border: 0,
+  borderRadius: 11,
+  padding: "11px 17px",
+  fontWeight: 700,
+  cursor: "pointer",
+  textDecoration: "none",
+};
+
+function showValue(value: unknown) {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+}
+
+function DataList({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: RowData[];
+}) {
+  return (
+    <section style={panel}>
+      <h2>{title}</h2>
+
+      {rows.length === 0 ? (
+        <p style={{ color: "#927e9c" }}>目前沒有資料。</p>
+      ) : (
+        rows.map((row, index) => (
+          <article
+            key={String(row.id ?? index)}
+            style={{
+              borderTop: "1px solid #f0e8f5",
+              paddingTop: 12,
+              marginTop: 12,
+            }}
+          >
+            {Object.entries(row).map(([key, value]) => (
+              <p
+                key={key}
+                style={{
+                  fontSize: 13,
+                  overflowWrap: "anywhere",
+                  margin: "7px 0",
+                }}
+              >
+                <strong>{key}：</strong>
+                {showValue(value)}
+              </p>
+            ))}
+          </article>
+        ))
+      )}
+    </section>
+  );
+}
+
+export default function AdminPage() {
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [profiles, setProfiles] = useState<RowData[]>([]);
+  const [transactions, setTransactions] = useState<RowData[]>([]);
+  const [logs, setLogs] = useState<RowData[]>([]);
+  const [applications, setApplications] = useState<RowData[]>([]);
+
+  async function loadData() {
+    setLoading(true);
+    setMessage("");
+
+    const { data: auth } = await supabase.auth.getUser();
+
+    if (!auth.user) {
+      setMessage("請先登入管理員帳號。");
+      setLoading(false);
+      return;
+    }
+
+    const { data: adminData, error: adminError } =
+      await supabase.rpc("is_nova_admin");
+
+    if (adminError || adminData !== true) {
+      setMessage("此頁面僅限管理員使用。");
+      setLoading(false);
+      return;
+    }
+
+    setIsAdmin(true);
+
+    const [
+      profileResult,
+      transactionResult,
+      logResult,
+      applicationResult,
+    ] = await Promise.all([
+      supabase.from("profiles").select("*").limit(100),
+      supabase.from("point_transactions").select("*").limit(100),
+      supabase.from("admin_audit_logs").select("*").limit(100),
+      supabase.from("role_applications").select("*").limit(100),
+    ]);
+
+    const errors = [
+      profileResult.error,
+      transactionResult.error,
+      logResult.error,
+      applicationResult.error,
+    ].filter(Boolean);
+
+    setProfiles((profileResult.data || []) as RowData[]);
+    setTransactions((transactionResult.data || []) as RowData[]);
+    setLogs((logResult.data || []) as RowData[]);
+    setApplications((applicationResult.data || []) as RowData[]);
+
+    if (errors.length > 0) {
+      setMessage(
+        "部分資料讀取失敗：" +
+        errors.map(error => error?.message).join("；")
+      );
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  if (loading) {
+    return <main style={{ padding: 24 }}>管理中心載入中……</main>;
+  }
+
+  if (!isAdmin) {
+    return (
+      <main style={{
+        padding: 24,
+        background: "#fcf8ff",
+        minHeight: "100vh",
+        color: "#493653",
+      }}>
+        <h1>SYNO 管理員辦公室</h1>
+        <p>{message || "沒有管理員存取權限。"}</p>
+      </main>
+    );
+  }
+
+  return (
+    <main style={{
+      maxWidth: 1000,
+      margin: "auto",
+      padding: 20,
+      minHeight: "100vh",
+      background: "#fcf8ff",
+      color: "#493653",
+    }}>
+      <header style={{ marginBottom: 25 }}>
+        <p style={{ color: "#b17acb", letterSpacing: 3 }}>
+          SYNO ADMINISTRATION
+        </p>
+        <h1 style={{ fontSize: 30 }}>管理員辦公室</h1>
+        <p style={{ color: "#927e9c" }}>
+          公司會員、積分、申請及營運紀錄總覽。
+        </p>
+      </header>
+
+      {message && (
+        <div style={{
+          ...panel,
+          background: "#f8efff",
+          color: "#74478c",
+          overflowWrap: "anywhere",
+        }}>
+          {message}
+        </div>
+      )}
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))",
+        gap: 12,
+        marginBottom: 20,
+      }}>
+        {[
+          ["會員資料", profiles.length],
+          ["積分紀錄", transactions.length],
+          ["身分申請", applications.length],
+          ["操作紀錄", logs.length],
+        ].map(([label, count]) => (
+          <div key={String(label)} style={{
+            ...panel,
+            margin: 0,
+            textAlign: "center",
+          }}>
+            <p style={{ color: "#927e9c", marginBottom: 5 }}>
+              {label}
+            </p>
+            <strong style={{
+              fontSize: 28,
+              color: "#a66bc9",
+            }}>
+              {count}
+            </strong>
+          </div>
+        ))}
+      </div>
+
+      <section style={panel}>
+        <h2>管理功能入口</h2>
+
+        <div style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 10,
+        }}>
+          <a href="/member/applications" style={button}>
+            會員身分申請
+          </a>
+
+          <a href="/admin/assessments" style={button}>
+            考核評分管理
+          </a>
+
+          <a href="/member/points" style={button}>
+            積分紀錄
+          </a>
+
+          <a href="/member/events" style={button}>
+            活動中心
+          </a>
+
+          <a href="/member/shop" style={button}>
+            積分商城
+          </a>
+
+          <a href="/member/artists" style={button}>
+            藝人資料室
+          </a>
+        </div>
+      </section>
+
+      <DataList title="會員資料（最多 100 筆）" rows={profiles} />
+
+      <DataList title="會員身分申請（最多 100 筆）" rows={applications} />
+
+      <DataList title="積分交易紀錄（最多 100 筆）" rows={transactions} />
+
+      <DataList title="管理員操作紀錄（最多 100 筆）" rows={logs} />
+
+      <button style={button} onClick={loadData}>
+        重新整理管理資料
+      </button>
+    </main>
+  );
+}
