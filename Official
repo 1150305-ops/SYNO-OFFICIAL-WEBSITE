@@ -1,0 +1,351 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+const locations = [
+  {
+    number: "01",
+    icon: "🏢",
+    name: "公司大廳",
+    description: "公司公告、最新消息及活動資訊",
+    href: "/member",
+  },
+  {
+    number: "02",
+    icon: "🌸",
+    name: "藝人資料室",
+    description: "藝人及練習生個人資料",
+    href: "/member/artists",
+  },
+  {
+    number: "03",
+    icon: "🎤",
+    name: "練習室",
+    description: "上傳唱歌音檔及查看考核",
+    href: "/member/practice",
+  },
+  {
+    number: "04",
+    icon: "💎",
+    name: "積分中心",
+    description: "查看積分餘額及交易紀錄",
+    href: "/member/points",
+  },
+  {
+    number: "05",
+    icon: "🎉",
+    name: "活動中心",
+    description: "活動資訊及報名參加",
+    href: "/member/events",
+  },
+  {
+    number: "06",
+    icon: "📱",
+    name: "NSY 社群",
+    description: "藝人動態、粉絲貼文及官方消息",
+    href: "/member/nsy",
+  },
+  {
+    number: "07",
+    icon: "🛍️",
+    name: "積分商城",
+    description: "兌換會員專屬商品及福利",
+    href: "/member/shop",
+  },
+  {
+    number: "08",
+    icon: "🏆",
+    name: "考核及出道管理",
+    description: "考核成績、培訓及出道紀錄",
+    href: "/admin/assessments",
+  },
+  {
+    number: "09",
+    icon: "👑",
+    name: "管理員辦公室",
+    description: "會員、積分及公司管理",
+    href: "/admin",
+  },
+];
+
+export default function MemberHomePage() {
+  const router = useRouter();
+
+  const [username, setUsername] = useState("SYNO 會員");
+  const [email, setEmail] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    async function loadMember() {
+      const { data: auth } = await supabase.auth.getUser();
+
+      if (!auth.user) {
+        router.replace("/login");
+        return;
+      }
+
+      setEmail(auth.user.email || "");
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+
+      if (profile) {
+        setUsername(
+          profile.username ||
+          profile.stage_name ||
+          profile.name ||
+          "SYNO 會員"
+        );
+      }
+
+      const { data: adminData, error } =
+        await supabase.rpc("is_nova_admin");
+
+      if (!error) {
+        setIsAdmin(adminData === true);
+      }
+
+      setLoading(false);
+    }
+
+    void loadMember();
+  }, [router]);
+
+  async function logout() {
+    await supabase.auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
+
+  if (loading) {
+    return (
+      <main style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: "#fcf8ff",
+        color: "#8f65ac",
+      }}>
+        SYNO 載入中……
+      </main>
+    );
+  }
+
+  const visibleLocations = locations.filter(location => {
+    if (
+      location.href === "/admin" ||
+      location.href === "/admin/assessments"
+    ) {
+      return isAdmin;
+    }
+
+    return true;
+  });
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      background: "#fcf8ff",
+      color: "#493653",
+      padding: 20,
+    }}>
+      <div style={{
+        maxWidth: 1050,
+        margin: "auto",
+      }}>
+        <header style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          flexWrap: "wrap",
+          marginBottom: 25,
+        }}>
+          <div>
+            <p style={{
+              color: "#b17acb",
+              letterSpacing: 4,
+              fontWeight: 700,
+              marginBottom: 4,
+            }}>
+              SYNO OFFICIAL
+            </p>
+            <h1 style={{
+              fontSize: 27,
+              margin: 0,
+            }}>
+              MEMBER PORTAL
+            </h1>
+          </div>
+
+          <button
+            onClick={logout}
+            style={{
+              background: "white",
+              border: "1px solid #e6d5ef",
+              color: "#805b98",
+              padding: "10px 16px",
+              borderRadius: 12,
+              cursor: "pointer",
+            }}
+          >
+            登出
+          </button>
+        </header>
+
+        <section style={{
+          background: "linear-gradient(120deg,#c59ae9,#e9b7dc)",
+          borderRadius: 24,
+          padding: 25,
+          color: "white",
+          marginBottom: 25,
+        }}>
+          <p style={{
+            letterSpacing: 3,
+            fontSize: 12,
+          }}>
+            WELCOME TO SYNO
+          </p>
+
+          <h2 style={{
+            fontSize: 29,
+            margin: "8px 0",
+          }}>
+            歡迎回來，{username}！
+          </h2>
+
+          <p style={{
+            opacity: 0.9,
+            overflowWrap: "anywhere",
+          }}>
+            {email}
+          </p>
+
+          <p style={{
+            marginTop: 18,
+            fontSize: 14,
+          }}>
+            在 SYNO，開啟你的專屬娛樂旅程。
+          </p>
+        </section>
+
+        {message && (
+          <p style={{ color: "#b44d70" }}>{message}</p>
+        )}
+
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 10,
+        }}>
+          <div>
+            <p style={{
+              color: "#b17acb",
+              letterSpacing: 2,
+              fontSize: 12,
+            }}>
+              EXPLORE SYNO
+            </p>
+            <h2 style={{ marginTop: 0 }}>九大地點</h2>
+          </div>
+
+          <span style={{
+            fontSize: 12,
+            color: "#927e9c",
+          }}>
+            {isAdmin ? "管理員帳號" : "會員帳號"}
+          </span>
+        </div>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
+          gap: 14,
+        }}>
+          {visibleLocations.map(location => (
+            <button
+              key={location.number}
+              onClick={() => {
+                if (
+                  location.href === "/member" ||
+                  location.href === "/admin"
+                ) {
+                  router.push(location.href);
+                } else {
+                  router.push(location.href);
+                }
+              }}
+              style={{
+                textAlign: "left",
+                background: "white",
+                border: "1px solid #eee1f5",
+                borderRadius: 19,
+                padding: 19,
+                cursor: "pointer",
+                color: "#493653",
+              }}
+            >
+              <div style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}>
+                <span style={{ fontSize: 29 }}>
+                  {location.icon}
+                </span>
+                <span style={{
+                  color: "#bd91d5",
+                  fontSize: 12,
+                  letterSpacing: 2,
+                }}>
+                  {location.number}
+                </span>
+              </div>
+
+              <h3 style={{ marginBottom: 7 }}>
+                {location.name}
+              </h3>
+
+              <p style={{
+                color: "#927e9c",
+                fontSize: 13,
+                lineHeight: 1.7,
+                marginBottom: 0,
+              }}>
+                {location.description}
+              </p>
+            </button>
+          ))}
+        </div>
+
+        <section style={{
+          marginTop: 25,
+          background: "#f5eafa",
+          borderRadius: 18,
+          padding: 20,
+          textAlign: "center",
+        }}>
+          <h3>SYNO · NOVA / SY</h3>
+          <p style={{
+            color: "#927e9c",
+            fontSize: 13,
+          }}>
+            DREAM · GROW · SHINE
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}
