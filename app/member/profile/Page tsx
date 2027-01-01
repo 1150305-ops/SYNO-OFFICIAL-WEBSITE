@@ -1,0 +1,92 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    async function loadProfile() {
+      const supabase = createClient();
+
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.replace("/login");
+        return;
+      }
+
+      setEmail(user.email || "");
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        setMessage("目前無法讀取會員資料，請稍後再試。");
+      } else {
+        setUsername(
+          data?.username ||
+          user.user_metadata?.username ||
+          "尚未設定"
+        );
+      }
+
+      setLoading(false);
+    }
+
+    loadProfile();
+  }, [router]);
+
+  if (loading) {
+    return <main style={{ padding: 30 }}>資料載入中...</main>;
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      padding: 24,
+      background: "linear-gradient(135deg,#fce7f3,#ede9fe)",
+      color: "#51345f"
+    }}>
+      <h1 style={{ color: "#a34fc2" }}>SYNO</h1>
+
+      <section style={{
+        background: "white",
+        padding: 26,
+        borderRadius: 22,
+        maxWidth: 520,
+        margin: "30px auto"
+      }}>
+        <h2>會員資料室</h2>
+        <p>會員名稱：{username}</p>
+        <p>電子郵件：{email}</p>
+        {message && <p>{message}</p>}
+
+        <button
+          onClick={() => router.push("/member")}
+          style={{
+            marginTop: 20,
+            padding: 12,
+            border: 0,
+            borderRadius: 10,
+            background: "#b65fcf",
+            color: "white"
+          }}
+        >
+          返回會員中心
+        </button>
+      </section>
+    </main>
+  );
+}
