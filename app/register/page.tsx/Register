@@ -1,0 +1,192 @@
+
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/utils/supabase/client";
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    setMessage("");
+
+    if (password.length < 8) {
+      setError("密碼至少需要 8 個字元。");
+      setLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { username },
+      },
+    });
+
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+      return;
+    }
+
+    if (data.session) {
+      router.push("/member");
+      router.refresh();
+      return;
+    }
+
+    setMessage("註冊申請已送出！請查看電子郵件完成驗證，再登入 SYNO。");
+    setLoading(false);
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      display: "grid",
+      placeItems: "center",
+      padding: 20,
+      background: "radial-gradient(ellipse at top, #f0ddfa, #fffaff 65%)"
+    }}>
+      <div style={{
+        width: "100%",
+        maxWidth: 440,
+        padding: "38px 30px",
+        background: "white",
+        border: "1px solid #f0e6f3",
+        borderRadius: 24,
+        boxShadow: "0 15px 50px #a77bc515"
+      }}>
+        <div style={{ textAlign: "center", marginBottom: 28 }}>
+          <div style={{
+            fontSize: 38,
+            fontWeight: 900,
+            letterSpacing: 8,
+            color: "#a77bc5"
+          }}>SYNO</div>
+          <p style={{ color: "#9b87a5", fontSize: 11, letterSpacing: 3 }}>
+            CREATE ACCOUNT
+          </p>
+          <h2 style={{ color: "#594866", marginTop: 25 }}>
+            加入 SYNO
+          </h2>
+          <p style={{ color: "#978c9c", fontSize: 13 }}>
+            建立你的專屬會員帳號
+          </p>
+        </div>
+
+        <form onSubmit={handleRegister}>
+          <label style={labelStyle}>會員名稱</label>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="請輸入會員名稱"
+            required
+            maxLength={30}
+            style={inputStyle}
+          />
+
+          <label style={labelStyle}>電子郵件</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="請輸入電子郵件"
+            required
+            autoComplete="email"
+            style={inputStyle}
+          />
+
+          <label style={labelStyle}>密碼</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="至少 8 個字元"
+            minLength={8}
+            required
+            autoComplete="new-password"
+            style={inputStyle}
+          />
+
+          {error && (
+            <p style={{ color: "#d45b83", fontSize: 13 }}>{error}</p>
+          )}
+
+          {message && (
+            <p style={{ color: "#8b6aa3", fontSize: 13, lineHeight: 1.8 }}>
+              {message}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              width: "100%",
+              padding: 15,
+              marginTop: 18,
+              border: 0,
+              borderRadius: 30,
+              background: "#a77bc5",
+              color: "white",
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            {loading ? "建立帳號中..." : "建立會員帳號"}
+          </button>
+        </form>
+
+        <p style={{
+          textAlign: "center",
+          color: "#978c9c",
+          fontSize: 13,
+          marginTop: 24
+        }}>
+          已經有帳號？{" "}
+          <Link href="/login" style={{ color: "#a77bc5", fontWeight: 700 }}>
+            立即登入
+          </Link>
+        </p>
+
+        <div style={{ textAlign: "center", marginTop: 18 }}>
+          <Link href="/" style={{ color: "#a99bac", fontSize: 12 }}>
+            ← 返回首頁
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const labelStyle: React.CSSProperties = {
+  fontSize: 13,
+  color: "#594866"
+};
+
+const inputStyle: React.CSSProperties = {
+  display: "block",
+  width: "100%",
+  padding: 14,
+  marginTop: 9,
+  marginBottom: 19,
+  border: "1px solid #eaddec",
+  borderRadius: 12,
+  outline: "none",
+  background: "#fffaff",
+  color: "#594866"
+};
