@@ -1,0 +1,156 @@
+
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/utils/supabase/client";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      setError("登入失敗，請確認電子郵件及密碼。");
+      setLoading(false);
+      return;
+    }
+
+    router.push("/member");
+    router.refresh();
+  }
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      display: "grid",
+      placeItems: "center",
+      padding: 20,
+      background: "radial-gradient(ellipse at top, #f0ddfa, #fffaff 65%)"
+    }}>
+      <div style={{
+        width: "100%",
+        maxWidth: 420,
+        padding: "42px 30px",
+        background: "white",
+        border: "1px solid #f0e6f3",
+        borderRadius: 24,
+        boxShadow: "0 15px 50px #a77bc515"
+      }}>
+        <div style={{ textAlign: "center", marginBottom: 32 }}>
+          <div style={{
+            fontSize: 38,
+            fontWeight: 900,
+            letterSpacing: 8,
+            color: "#a77bc5"
+          }}>SYNO</div>
+          <p style={{ color: "#9b87a5", fontSize: 11, letterSpacing: 3 }}>
+            MEMBER LOGIN
+          </p>
+          <h2 style={{ color: "#594866", marginTop: 28 }}>
+            歡迎回到 SYNO
+          </h2>
+          <p style={{ color: "#978c9c", fontSize: 13 }}>
+            登入你的專屬會員帳號
+          </p>
+        </div>
+
+        <form onSubmit={handleLogin}>
+          <label style={{ fontSize: 13, color: "#594866" }}>
+            電子郵件
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="請輸入電子郵件"
+            required
+            autoComplete="email"
+            style={inputStyle}
+          />
+
+          <label style={{ fontSize: 13, color: "#594866" }}>
+            密碼
+          </label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="請輸入密碼"
+            required
+            autoComplete="current-password"
+            style={inputStyle}
+          />
+
+          {error && (
+            <p style={{ color: "#d45b83", fontSize: 13 }}>{error}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              width: "100%",
+              padding: 15,
+              marginTop: 20,
+              border: 0,
+              borderRadius: 30,
+              background: "#a77bc5",
+              color: "white",
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            {loading ? "登入中..." : "登入 SYNO"}
+          </button>
+        </form>
+
+        <p style={{
+          textAlign: "center",
+          color: "#978c9c",
+          fontSize: 13,
+          marginTop: 25
+        }}>
+          還沒有帳號？{" "}
+          <Link href="/register" style={{ color: "#a77bc5", fontWeight: 700 }}>
+            立即註冊
+          </Link>
+        </p>
+
+        <div style={{ textAlign: "center", marginTop: 20 }}>
+          <Link href="/" style={{ color: "#a99bac", fontSize: 12 }}>
+            ← 返回首頁
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const inputStyle: React.CSSProperties = {
+  display: "block",
+  width: "100%",
+  padding: 14,
+  marginTop: 9,
+  marginBottom: 20,
+  border: "1px solid #eaddec",
+  borderRadius: 12,
+  outline: "none",
+  background: "#fffaff",
+  color: "#594866"
+};
